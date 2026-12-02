@@ -43,12 +43,17 @@ GLOBAL_ATTRIBUTES: Set[str] = {'id'}
 
 # class/id tokens that mark page furniture rather than article text.
 # Not 'paywall': sites like The New Yorker use it on the containers of the article's own paragraphs.
+# Not 'banner': role="banner" already catches site headers, and in article bodies the class is mostly
+# on hero images ("hero-banner", "article-banner"). Cookie and newsletter banners match other tokens.
 JUNK_TOKENS: Set[str] = {
-    'ad', 'ads', 'advert', 'advertisement', 'adsbygoogle', 'promo', 'promotion', 'newsletter', 'subscribe',
-    'subscription', 'signup', 'share', 'sharing', 'social', 'related', 'recommended', 'recommendations',
-    'comments', 'comment', 'sidebar', 'popup', 'modal', 'cookie', 'cookies', 'banner', 'sponsored',
-    'outbrain', 'taboola', 'breadcrumb', 'breadcrumbs', 'toolbar',
+    'ad', 'ads', 'advert', 'advertisement', 'advertising', 'adsbygoogle', 'promo', 'promotion', 'newsletter',
+    'subscribe', 'subscription', 'signup', 'share', 'sharing', 'social', 'related', 'relatedposts', 'recommended',
+    'recommendations', 'comments', 'comment', 'disqus', 'sidebar', 'popup', 'modal', 'cookie', 'cookies',
+    'sponsored', 'outbrain', 'taboola', 'breadcrumb', 'breadcrumbs', 'toolbar',
 }
+# Syntax highlighters mark code comments with junk tokens ("hljs-comment", "token comment"), and code can
+# print anything ("Subscribe now"), so elements inside code are never checked for junk or boilerplate.
+CODE_TAGS: Set[str] = {'pre', 'code', 'samp', 'kbd'}
 
 # Attributes sites use to lazy-load images, in order of preference.
 LAZY_IMAGE_ATTRIBUTES: Tuple[str, ...] = (
@@ -62,10 +67,21 @@ EMPTY_REMOVABLE_TAGS: Set[str] = {
 BLOCK_TAGS: Set[str] = {'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'table', 'figure'}
 
 # Short paragraphs matching these are page furniture ("Listen to this article", "5 min read", ...).
+# Calls to action that are also everyday instructions ("Sign up for a library card", "Subscribe to the
+# calendar feed", "Click here to download the data") only match when they also mention a newsletter, an inbox
+# or "our" (the site itself), since how-to articles are full of short list items like these. "Email" is not
+# a marker: real instructions mention it too ("Sign up for an account, then confirm your email").
 BOILERPLATE_PATTERN = re.compile(
-    r'^(listen to (this|the) (article|essay|story|episode)|\d+[ -]min(ute)?s? (read|listen)|share (this|on)\b|'
-    r'advertisement$|sign up (for|to)\b|subscribe (to|now|today)\b|read more:|related:|recommended:|'
-    r'click here to\b|follow us on\b|skip past newsletter|after newsletter promotion)', re.I)
+    r'^(listen to (this |the )?(article|essay|story|episode)\b|'
+    r'\d+\s*[-\u2010-\u2013]?\s*min(ute)?s?\.?\s+(read|listen)\b|(estimated )?read(ing)? time\s*[:\-]?\s*\d+\s*min(ute)?s?\.?$|'
+    r'share (this:?$|this (article|story|post|page|essay)\b|on (facebook|twitter|x|linkedin|whatsapp|reddit|'
+    r'email|threads|bluesky|mastodon)\b)|'
+    r'advertisement(\s*[-\u2013\u2014:|\u00b7]?\s*(scroll|continue|story continues|article continues)\b.*)?$|(the )?(article|story) continues (below|after)\b|'
+    r'continue reading (the main story|below)\b|'
+    r'(sign up|subscribe)( now| today)?$|subscribe (now|today)\b|'
+    r'(sign up|subscribe)\b.*\b(newsletters?|our|inbox)\b|'
+    r'read more(:|$)|related:|recommended:|click here to (subscribe|sign up|join|register|donate|support|read more)\b|'
+    r'follow us on\b|skip past newsletter|after newsletter promotion)', re.I)
 BOILERPLATE_MAX_WORDS = 12
 
 PREFERRED_IMAGE_WIDTH = 1000
@@ -164,6 +180,7 @@ def clean_html(
     _normalize_headings(soup)
     _remove_empty(soup)
     _collapse_blank_lines(soup)
+    _demote_stray_captions(soup)
     return str(soup).strip()
 
 
@@ -273,10 +290,17 @@ def _remove_related_links(soup: BeautifulSoup):
             heading.decompose()
 
 
+
+def _inside_code(soup: BeautifulSoup) -> Set[int]:
+    """ids (id()) of the elements nested in code blocks. One pass, rather than a find_parent() per element."""
+    return {id(element) for block in soup.find_all(list(CODE_TAGS)) for element in block.find_all(True)}
+
+
 def _remove_junk(soup: BeautifulSoup):
     total_words = len(soup.get_text(' ').split()) or 1
+    inside_code = _inside_code(soup)
     for element in soup.find_all(True):
-        if element.decomposed or element.name in ('html', 'body', 'img'):
+        if element.decomposed or element.name in ('html', 'body', 'img') or id(element) in inside_code:
             continue
         role = element.get('role')
         tokens = _classes_and_id(element)
@@ -287,8 +311,9 @@ def _remove_junk(soup: BeautifulSoup):
 
 
 def _remove_boilerplate(soup: BeautifulSoup):
+    inside_code = _inside_code(soup)
     for element in soup.find_all(['p', 'div', 'li', 'span', 'h2', 'h3', 'h4', 'h5', 'h6']):
-        if element.decomposed:
+        if element.decomposed or id(element) in inside_code:
             continue
         text = element.get_text(' ', strip=True)
         if len(text.split()) <= BOILERPLATE_MAX_WORDS and BOILERPLATE_PATTERN.match(text):
@@ -511,3 +536,21 @@ def _collapse_blank_lines(soup: BeautifulSoup):
     for text in soup.find_all(string=True):
         if isinstance(text, NavigableString) and '\n' in text and not text.strip() and text.find_parent('pre') is None:
             text.replace_with('\n')
+
+
+def _demote_stray_captions(soup: BeautifulSoup):
+    """
+    A figcaption is only valid as the first or last child of a figure, and one per figure;
+    epubcheck rejects the book otherwise, and Send to Kindle can too. Sites nest captions in
+    layout divs, which unwrapping can't always fix, so a caption anywhere else becomes a div.
+    """
+    for caption in soup.find_all('figcaption'):
+        figure = caption.parent
+        valid = False
+        if isinstance(figure, Tag) and figure.name == 'figure':
+            # Nodes, not tags: a credit span unwrapped to bare text beside the caption counts too.
+            content = [c for c in figure.contents if not (isinstance(c, NavigableString) and not c.strip())]
+            captions = figure.find_all('figcaption', recursive=False)
+            valid = len(captions) == 1 and (caption is content[0] or caption is content[-1])
+        if not valid:
+            caption.name = 'div'

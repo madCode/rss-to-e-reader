@@ -10,6 +10,7 @@ class TestCleanHtml(unittest.TestCase):
         links = '<ul><li><a href="https://example.com/a">Story A</a></li><li><a href="https://example.com/b">Story B</a></li></ul>'
         self.assertEqual(clean_html(body + '<h2>Read next</h2>' + links), body)
         self.assertEqual(clean_html(body + '<h2>More on this story</h2>' + links), body)
+        self.assertEqual(clean_html(body + '<h2>Read more</h2>' + links), body)
         own = '<h2>Related research</h2><p>Earlier studies found the same effect in mice.</p>'
         self.assertEqual(clean_html(body + own), body + own)
         # The whole box goes when the heading and its lists are all it holds.
@@ -26,7 +27,7 @@ class TestCleanHtml(unittest.TestCase):
         body = '<p>' + 'Words of the article itself. ' * 30 + '</p>'
         refs = '<h2>Further reading</h2><ul><li><a href="https://example.com/1">A paper</a></li><li><a href="https://example.com/2">A book</a></li></ul>'
         self.assertEqual(clean_html(body + refs), body + refs)
-        intro = '<h2>Read more</h2>Two earlier pieces on this:<ul><li><a href="https://example.com/1">One</a></li></ul>'
+        intro = '<h2>More on this subject</h2>Two earlier pieces on this:<ul><li><a href="https://example.com/1">One</a></li></ul>'
         self.assertEqual(clean_html(body + intro), body + intro)
         items = ''.join(f'<li><a href="https://example.com/{i}">A long and interesting book title number {i}</a></li>' for i in range(12))
         long_list = f'<h2>Recommended reading</h2><ul>{items}</ul>'
@@ -35,7 +36,7 @@ class TestCleanHtml(unittest.TestCase):
     def test_an_articles_own_section_titles_stay(self):
         body = '<p>' + 'Words of the article itself. ' * 30 + '</p>'
         for section in ('<h2>More on the method</h2><p>We sampled weekly.</p>',
-                        '<h2>Read more</h2><p>Our findings are below.</p>',
+                        '<h2>More from the archive</h2><p>Three letters turned up last spring.</p>',
                         '<h2>Read next</h2><table><tr><th>Part</th><th>Date</th></tr><tr><td>Two</td><td>May</td></tr></table>',
                         '<h2>Recommended</h2><ul><li>Plain advice</li><li>Without links</li></ul>'):
             self.assertEqual(clean_html(body + section), body + section)
@@ -57,6 +58,23 @@ class TestCleanHtml(unittest.TestCase):
         self.assertEqual(
             clean_html(f'<p>Text.<span class="sr-only">list 1 of 4</span></p><div class="visually-hidden"><p>{story}</p></div>'),
             f'<p>Text.</p><div><p>{story}</p></div>')
+
+    def test_captions_outside_the_edge_of_a_figure_become_divs(self):
+        # Nested in a layout div inside the figure, as on Quanta Magazine.
+        self.assertEqual(
+            clean_html('<figure><img src="https://example.com/a.jpg"><div><figcaption><p>Photo: A. Person</p></figcaption></div></figure>'),
+            '<figure><img alt="" src="https://example.com/a.jpg"/><div><div><p>Photo: A. Person</p></div></div></figure>')
+        self.assertEqual(clean_html('<figcaption>Loose caption</figcaption><p>Text.</p>'), '<div>Loose caption</div><p>Text.</p>')
+        # A credit span is unwrapped to bare text, which leaves the caption short of the figure's end.
+        self.assertEqual(
+            clean_html('<figure><img src="https://example.com/a.jpg"><figcaption>Cap</figcaption><span>Photo: Getty</span></figure>'),
+            '<figure><img alt="" src="https://example.com/a.jpg"/><div>Cap</div>Photo: Getty</figure>')
+        # One caption per figure: the first of two goes, the last stays.
+        self.assertEqual(
+            clean_html('<figure><figcaption>A</figcaption><img src="https://example.com/a.jpg"><figcaption>B</figcaption></figure>'),
+            '<figure><div>A</div><img alt="" src="https://example.com/a.jpg"/><figcaption>B</figcaption></figure>')
+        valid = '<figure><img alt="" src="https://example.com/a.jpg"/><figcaption>Cap</figcaption></figure>'
+        self.assertEqual(clean_html(valid), valid)
 
     def test_plain_text_becomes_paragraphs(self):
         self.assertEqual(clean_html('first para\nstill first\n\nsecond <3'), '<p>first para still first</p><p>second &lt;3</p>')
@@ -147,6 +165,38 @@ class TestCleanHtml(unittest.TestCase):
     def test_removes_boilerplate_and_empty_elements(self):
         html = '<p>Listen to this article</p><p>5 min read</p><p></p><div><span> </span></div><p>Keep me</p><p>Advertisement</p>'
         self.assertEqual(clean_html(html), '<p>Keep me</p>')
+
+    def test_boilerplate_variants(self):
+        for junk in ('5\u00a0min read', '5 min. read', '3-minute listen', 'Reading time: 4 minutes',
+                     'Listen to article', 'Share this article', 'Share on Bluesky',
+                     'Advertisement - Scroll to continue', 'Story continues below advertisement',
+                     'Continue reading the main story', 'Subscribe', 'Sign up for our weekly newsletter',
+                     'Subscribe to get these posts in your inbox', 'Click here to subscribe', 'Read more'):
+            self.assertEqual(clean_html(f'<p>{junk}</p><p>Keep me</p>'), '<p>Keep me</p>', junk)
+
+    def test_keeps_short_paragraphs_that_only_look_like_boilerplate(self):
+        for text in ('Sign up for a library card.', 'Subscribe to the calendar feed in your app.',
+                     'Click here to download the full dataset.', 'Share this with your kids.',
+                     '30 minutes listening to rain is restful.', '20 minutes reading aloud helps.',
+                     'Reading time matters more than screen time.', 'Read time: 3 minutes before bed',
+                     'Sign up for wildfire alerts by email or text.', 'Listen to episodes 1 through 3 first',
+                     'Advertisement: The Hidden Persuaders'):
+            html = f'<ol><li>{text}</li></ol>'
+            self.assertEqual(clean_html(html), html, text)
+
+    def test_removes_wordpress_related_posts_and_share_header(self):
+        html = '<div id="jp-relatedposts" class="jp-relatedposts">Like this</div><h3>Share this:</h3><p>Keep me</p>'
+        self.assertEqual(clean_html(html), '<p>Keep me</p>')
+
+    def test_keeps_code_comments_and_hero_banners(self):
+        # highlight.js and Prism mark code comments with a "comment" class
+        code = ('<pre><code><span class="hljs-comment"># retry</span>\nretry() <span class="token comment">// x</span>\n'
+                '<span class="hljs-string">Subscribe now</span></code></pre>')
+        self.assertEqual(clean_html(code), '<pre><code># retry\nretry() // x\nSubscribe now</code></pre>')
+        body = '<p>' + 'word ' * 20 + '</p>'
+        hero = '<figure class="hero-banner"><img src="https://a.com/a.jpg"><figcaption>Lead</figcaption></figure>'
+        self.assertEqual(clean_html(hero + '<div class="cookie-banner">We use cookies</div>' + body).replace(body, ''),
+                         '<figure><img alt="" src="https://a.com/a.jpg"/><figcaption>Lead</figcaption></figure>')
 
     def test_layout_tables_are_flattened_data_tables_kept(self):
         data = '<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>'
