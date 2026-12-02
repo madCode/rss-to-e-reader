@@ -4,6 +4,7 @@ date: 2026-04-12
 extractor: trafilatura
 ---
 Every spring I promise myself I will stop starting seedlings on the kitchen windowsill, and every spring the windowsill fills up anyway. This year I finally did something about it. A neighbour was replacing the sash windows on their terrace, and two of the old frames ended up leaning against my shed with a note that said take them, please.
+![Two old sash windows leaning on a shed](https://allotment-notes.example/wp-content/uploads/2026/04/frames-1024x683.jpg)
 ## Planning the box
 A cold frame is nothing more than a bottomless box with a transparent lid. The back should be taller than the front so that rain runs off and the low spring sun reaches the plants. I sized the box to the windows rather than the other way round, which is the single most useful piece of advice I can give anyone working with salvage.
 - Two sash windows, roughly 90 by 60 centimetres each

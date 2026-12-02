@@ -5,7 +5,7 @@ coverage
 diff-cover
 unidecode
 mypy
-trafilatura>=1.8
+trafilatura>=2.4.0
 readability-lxml>=0.8.1
 lxml_html_clean
 EbookLib>=0.18
