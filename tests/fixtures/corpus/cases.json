@@ -4,7 +4,7 @@
     "url": "https://allotment-notes.example/2026/04/12/cold-frame/",
     "covers": "WordPress theme: Jetpack share buttons and related posts, comments, sidebar widgets, an email sign-up form and a Complianz cookie banner around the post.",
     "known_issues": [
-      "The lazy-loaded figure (an SVG data: placeholder in src, the real image in data-lazy-src) is dropped with its caption: trafilatura discards it before clean_html can promote data-lazy-src."
+      "The lazy-loaded figure's caption is dropped by trafilatura."
     ]
   },
   {
@@ -22,7 +22,6 @@
     "covers": "Paywalled news story: the article body is aria-hidden and inert, interleaved with 'Advertisement' slots, a related-links block and a paywall gateway.",
     "known_issues": [
       "The photo is dropped; its caption survives with the credit run into it ('comment.Credit...Marcus Bell').",
-      "The 'What happens next' subheading comes out of trafilatura as a plain paragraph.",
       "The 'A version of this article appears in print...' line is kept."
     ]
   },
@@ -50,7 +49,7 @@
     "covers": "Medium post: utility-class soup, clap/listen/share buttons, a <picture> with only <source> srcsets and no img src, and 'More from' recommendations.",
     "known_issues": [
       "The author's avatar, the byline line ('Sam Adeyemi7 min read·Jan 18, 2026') and the clap count ('2.1K') are kept as article text.",
-      "The main figure (srcset only on <source>) is dropped with its caption."
+      "The main figure's caption is dropped by trafilatura."
     ]
   },
   {
@@ -88,7 +87,6 @@
     "title": "Lifting and Storing Dahlias",
     "covers": "A WordPress RSS item's content:encoded (not fetched, so only clean_html runs): a lazy-loaded image with a relative data-src, the 'more' marker, Jetpack share buttons and related posts, a '5 min read' line and a stats pixel.",
     "known_issues": [
-      "Jetpack's related posts ('### Related', 'Planting tulips late') are kept: its class and id are 'jp-relatedposts', which splits into the tokens 'jp' and 'relatedposts', neither of them in JUNK_TOKENS.",
       "The 'The post ... appeared first on ...' line WordPress adds to feeds is kept."
     ]
   },

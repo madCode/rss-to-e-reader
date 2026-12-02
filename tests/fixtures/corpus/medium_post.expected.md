@@ -7,6 +7,7 @@ extractor: trafilatura
 Sam Adeyemi7 min read·Jan 18, 2026
 2.1K
 Two years ago I printed a map of my neighbourhood, pinned it to the kitchen wall and started colouring in every street I walked down. I had lived there for a decade and assumed I knew it well. By the end of the first month I had found a community orchard, a cul-de-sac of houses with blue front doors and a footpath that nobody I asked had ever heard of.
+![A paper street map with walked streets coloured in green](https://miro.medium.example/v2/resize:fit:640/1*map.jpeg)
 ## Slowness is a feature
 Walking is slow, and that turns out to be the point. At walking pace you notice the hand-painted sign in the hardware shop window, the tree that flowers a week before all the others, the man who sweeps the pavement outside the launderette every morning at seven. From a car or a bus, all of that blurs into background.
 I started keeping a small notebook. Not a journal exactly, just a list of things I would otherwise forget: a street name I found funny, a front garden full of rhubarb, a bench with a plaque for someone who “loved this view”. The list is now forty pages long.
