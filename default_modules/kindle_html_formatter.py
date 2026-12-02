@@ -459,6 +459,10 @@ def _fix_links(soup: BeautifulSoup, base_url: str, keep_links: bool, id_prefix: 
     ids: Dict[str, str] = {}
     for element in soup.find_all(id=True):
         old = attr(element, 'id')
+        if not old.strip():
+            # Registering '' would make every bare href="#" link resolve to this element.
+            del element['id']
+            continue
         new = _sanitize_id(id_prefix + old)
         if not new[0].isalpha():
             new = 'id-' + new

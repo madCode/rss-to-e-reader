@@ -139,6 +139,12 @@ class TestCleanHtml(unittest.TestCase):
         cleaned = clean_html('<p id="1 x">a</p><p id="1 x">b</p>')
         self.assertEqual(cleaned, '<p id="id-1-x">a</p><p>b</p>')
 
+    def test_empty_ids_are_dropped(self):
+        self.assertEqual(clean_html('<p id="">Text</p>'), '<p>Text</p>')
+        # With a prefix the empty id must not become a target that a bare "#" link then points at.
+        cleaned = clean_html('<p id="">Text <a href="#">top</a></p><p id=" ">More</p>', id_prefix='a1-')
+        self.assertEqual(cleaned, '<p>Text top</p><p>More</p>')
+
     def test_lazy_images(self):
         html = ('<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src="/lazy.jpg" alt=" A ">'
                 '<img src="/plain.jpg" width="600">'
