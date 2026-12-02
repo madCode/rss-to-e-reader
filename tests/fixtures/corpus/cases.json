@@ -89,5 +89,40 @@
     "known_issues": [
       "The 'The post ... appeared first on ...' line WordPress adds to feeds is kept."
     ]
+  },
+  {
+    "name": "news_screen_reader_labels",
+    "url": "https://www.harbour-dispatch.example/news/2026/10/14/kettle-point-winter-ferry",
+    "covers": "News story with screen-reader-only labels throughout ('Skip links', 'Published On ...', 'list 1 of 3', 'end of list', 'Figure caption,'), a 'Recommended Stories' box between paragraphs, and 'Related Stories', 'Related topics', 'More on this story' and 'Most Read' boxes after the text. The markup follows what Al Jazeera, BBC News and CBC News pages used in December 2026.",
+    "known_issues": [
+      "The figure's caption comes out of trafilatura as a plain paragraph after the image, not a figcaption."
+    ]
+  },
+  {
+    "name": "news_feed_recommended_box",
+    "url": "https://www.harbour-dispatch.example/news/2026/10/14/kettle-point-winter-ferry",
+    "extract": false,
+    "title": "Harbour board keeps Kettle Point winter ferry",
+    "covers": "The same story's body as feed content (not fetched, so only clean_html runs and the class names are still there): the 'Recommended Stories' box with its screen-reader list labels, a 'Related Stories' box, a caption that starts with a screen-reader label, and an icon link whose only text is screen-reader text, which has to stay.",
+    "known_issues": []
+  },
+  {
+    "name": "blog_further_reading",
+    "url": "https://hedgerow-log.example/posts/pond-ice/",
+    "covers": "Blog post (Hugo PaperMod markup, as on personal and academic blogs) whose whole body sits in a 'visually-hidden' container, with the author's own 'More on the method', 'Related work', 'Further reading', 'Recommended reading' and 'See also' sections. All of it is the article and should stay.",
+    "known_issues": [
+      "trafilatura drops the two link lists, so 'Further reading' is left as an empty heading and 'See also' goes with its list.",
+      "The '#' of each heading's anchor link is kept after the heading text."
+    ]
+  },
+  {
+    "name": "blog_feed_further_reading",
+    "url": "https://hedgerow-log.example/posts/pond-ice/",
+    "extract": false,
+    "title": "Eleven Winters of Pond Ice",
+    "covers": "The same post as feed content (not fetched, so only clean_html runs): the author's short 'Further reading' and 'See also' link lists and a 'Recommended reading' list have to stay, though they look like a site's related-links boxes.",
+    "known_issues": [
+      "The 'Related work' and 'Recommended reading' headings are dropped, leaving their text under the section before: their ids ('related-work', 'recommended-reading') contain the JUNK_TOKENS 'related' and 'recommended'."
+    ]
   }
 ]
