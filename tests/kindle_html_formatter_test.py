@@ -188,6 +188,42 @@ class TestCleanHtml(unittest.TestCase):
         html = '<div id="jp-relatedposts" class="jp-relatedposts">Like this</div><h3>Share this:</h3><p>Keep me</p>'
         self.assertEqual(clean_html(html), '<p>Keep me</p>')
 
+    def test_a_heading_whose_id_is_made_from_its_own_text_stays(self):
+        # Static site generators and Markdown renderers slug every heading's text into its id.
+        body = '<p>' + 'Body text. ' * 60 + '</p>'
+        for heading in ('<h2 id="related-work">Related work</h2>',
+                        '<h3 id="comments-on-the-method">Comments on the method</h3>',
+                        '<h2 id="how-to-share-a-calendar">How to share a calendar</h2>',
+                        '<h2 id="Related_work">Related work</h2>',
+                        # WordPress block anchors, and a slug deduplicated against an earlier heading
+                        '<h2 id="h-related-work">Related work</h2>',
+                        '<h2 id="related-work-2">Related <em>work</em></h2>'):
+            with self.subTest(heading):
+                html = body + heading + '<p>Earlier studies found the same effect.</p>'
+                self.assertEqual(clean_html(html), html)
+
+    def test_a_recommended_heading_without_links_goes_unless_its_id_spells_it_out(self):
+        body = '<p>' + 'Body text. ' * 60 + '</p>'
+        intro = '<p>Three books I would hand to anyone starting out.</p>'
+        own = '<h2 id="recommended-reading">Recommended reading</h2>'
+        self.assertEqual(clean_html(body + own + intro), body + own + intro)
+        self.assertEqual(clean_html(body + '<h2 id="recommended">Recommended Stories</h2>' + intro), body + intro)
+        self.assertEqual(clean_html(body + '<h2 id="box-7">Recommended reading</h2>' + intro),
+                         body + intro)
+
+    def test_junk_marked_by_id_or_class_still_goes(self):
+        body = '<p>' + 'Body text. ' * 60 + '</p>'
+        for junk in ('<div id="comments"><h2 id="comments-title">3 thoughts on this post</h2><p>First!</p></div>',
+                     '<section id="related-posts"><h2 id="related-posts-heading">Related posts</h2><p>Another post</p></section>',
+                     '<div id="jp-relatedposts"><h3 class="jp-relatedposts-headline"><em>Related</em></h3><p>Another post</p></div>',
+                     # On their own too: the id says more than the text does, and a class is never a slug.
+                     '<h2 id="comments-title">3 thoughts on this post</h2>',
+                     '<h3 id="share-heading">Spread the word</h3>',
+                     '<h3 class="jp-relatedposts-headline"><em>Related</em></h3>',
+                     '<h3 class="related-title" id="related">Related</h3>'):
+            with self.subTest(junk):
+                self.assertEqual(clean_html(body + junk), body)
+
     def test_keeps_code_comments_and_hero_banners(self):
         # highlight.js and Prism mark code comments with a "comment" class
         code = ('<pre><code><span class="hljs-comment"># retry</span>\nretry() <span class="token comment">// x</span>\n'

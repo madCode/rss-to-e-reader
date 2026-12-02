@@ -121,8 +121,6 @@
     "extract": false,
     "title": "Eleven Winters of Pond Ice",
     "covers": "The same post as feed content (not fetched, so only clean_html runs): the author's short 'Further reading' and 'See also' link lists and a 'Recommended reading' list have to stay, though they look like a site's related-links boxes.",
-    "known_issues": [
-      "The 'Related work' and 'Recommended reading' headings are dropped, leaving their text under the section before: their ids ('related-work', 'recommended-reading') contain the JUNK_TOKENS 'related' and 'recommended'."
-    ]
+    "known_issues": []
   }
 ]

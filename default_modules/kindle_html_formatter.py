@@ -64,6 +64,7 @@ EMPTY_REMOVABLE_TAGS: Set[str] = {
     'p', 'div', 'li', 'ul', 'ol', 'dl', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'figure', 'figcaption',
     'blockquote', 'em', 'i', 'strong', 'b', 'u', 'span', 'small', 'table', 'tr', 'td', 'th', 'tbody', 'thead',
 }
+HEADING_TAGS: Set[str] = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}
 BLOCK_TAGS: Set[str] = {'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'table', 'figure'}
 
 # Short paragraphs matching these are page furniture ("Listen to this article", "5 min read", ...).
@@ -191,9 +192,24 @@ def clean_for_kindle(parser: BeautifulSoup) -> BeautifulSoup:
     return BeautifulSoup(clean_html(str(parser)), 'html.parser')
 
 
-def _classes_and_id(element: Tag) -> List[str]:
-    value = f"{attr(element, 'class')} {attr(element, 'id')}".lower()
-    return [t for t in re.split(r'[\s_\-]+', value) if t]
+def _tokens(value: str) -> Set[str]:
+    return {t for t in re.split(r'[\s_\-]+', value.lower()) if t}
+
+
+def _own_words(heading: Tag) -> Set[str]:
+    return set(re.findall(r'\w+', heading.get_text(' ').lower()))
+
+
+def _junk_tokens(element: Tag) -> Set[str]:
+    """The JUNK_TOKENS in the element's class and id."""
+    id_tokens = _tokens(attr(element, 'id'))
+    if element.name in HEADING_TAGS:
+        # Site generators and Markdown renderers give every heading an id slugged from its text
+        # ("related-work", "h-comments-on-the-method", "how-to-share-a-calendar-2"), so a word of the id
+        # that is also a word of the heading describes the section and marks nothing. Classes still
+        # count: nothing generates those from the text.
+        id_tokens -= _own_words(element)
+    return JUNK_TOKENS.intersection(_tokens(attr(element, 'class')) | id_tokens)
 
 
 def _remove_hidden(soup: BeautifulSoup):
@@ -285,8 +301,11 @@ def _remove_related_links(soup: BeautifulSoup):
             if small(following):
                 following.decompose()
                 heading.decompose()
+        # An id that spells the heading out ("recommended-reading") is a generated section anchor, and
+        # extractors strip ids, so this heading is the author's own and not what trafilatura left of a box.
         elif (_LONE_FURNITURE_HEADING.fullmatch(heading.get_text().strip())
-              and not (isinstance(following, Tag) and following.name in ('ul', 'ol', 'dl', 'table'))):
+              and not (isinstance(following, Tag) and following.name in ('ul', 'ol', 'dl', 'table'))
+              and not _own_words(heading) <= _tokens(attr(heading, 'id'))):
             heading.decompose()
 
 
@@ -303,8 +322,7 @@ def _remove_junk(soup: BeautifulSoup):
         if element.decomposed or element.name in ('html', 'body', 'img') or id(element) in inside_code:
             continue
         role = element.get('role')
-        tokens = _classes_and_id(element)
-        if role in ('navigation', 'complementary', 'banner', 'contentinfo', 'dialog') or JUNK_TOKENS.intersection(tokens):
+        if role in ('navigation', 'complementary', 'banner', 'contentinfo', 'dialog') or _junk_tokens(element):
             # Safety net: never throw away most of the article because of an unlucky class name.
             if len(element.get_text(' ').split()) / total_words < 0.4:
                 element.decompose()
